@@ -1,0 +1,916 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Death Roll — Sztafeta, FFA i Rozliczenia</title>
+  <style>
+    :root {
+      --bg: #0f1117;
+      --panel: #171a24;
+      --panel-2: #1f2433;
+      --text: #eef1f8;
+      --muted: #9aa3b8;
+      --accent: #f5b942;
+      --accent-2: #4ea8de;
+      --danger: #ef476f;
+      --success: #06d6a0;
+      --border: rgba(255,255,255,0.08);
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: Inter, system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: radial-gradient(circle at top, #1b2030 0%, var(--bg) 60%);
+      color: var(--text);
+      min-height: 100vh;
+      padding: 24px;
+    }
+
+    .app {
+      max-width: 1120px;
+      margin: 0 auto;
+      display: grid;
+      gap: 20px;
+    }
+
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 18px 22px;
+    }
+
+    header h1 {
+      margin: 0;
+      font-size: 1.45rem;
+      letter-spacing: 0.3px;
+    }
+
+    header p {
+      margin: 4px 0 0;
+      color: var(--muted);
+      font-size: 0.92rem;
+    }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: 1.15fr 0.85fr;
+      gap: 20px;
+    }
+
+    @media (max-width: 860px) {
+      .grid-2 { grid-template-columns: 1fr; }
+    }
+
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 20px;
+    }
+
+    .card h2 {
+      margin: 0 0 14px;
+      font-size: 1.08rem;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .controls {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+
+    label {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      font-size: 0.82rem;
+      color: var(--muted);
+    }
+
+    input, select {
+      background: var(--panel-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+      font-size: 0.95rem;
+    }
+
+    .players-list {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+
+    .player-slot {
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .player-slot.active {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 1px rgba(245, 185, 66, 0.35);
+    }
+
+    .player-slot.out {
+      opacity: 0.45;
+      text-decoration: line-through;
+    }
+
+    .tag {
+      font-size: 0.72rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      width: fit-content;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: rgba(255,255,255,0.08);
+      color: var(--muted);
+    }
+
+    .tag-a { background: rgba(78, 168, 222, 0.18); color: #7cc6fe; }
+    .tag-b { background: rgba(245, 185, 66, 0.18); color: #ffd166; }
+    .tag-unsettled { background: rgba(245, 185, 66, 0.18); color: #ffd166; }
+    .tag-settled { background: rgba(6, 214, 160, 0.16); color: #06d6a0; }
+
+    .btn-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    button {
+      border: 0;
+      border-radius: 11px;
+      padding: 10px 15px;
+      font-weight: 600;
+      font-size: 0.92rem;
+      cursor: pointer;
+      transition: transform 0.08s ease, opacity 0.15s ease;
+    }
+
+    button:active { transform: scale(0.98); }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+
+    .btn-primary {
+      background: var(--accent);
+      color: #15171e;
+    }
+
+    .btn-roll {
+      background: var(--success);
+      color: #0b1915;
+      font-size: 1.05rem;
+      padding: 13px 22px;
+    }
+
+    .btn-settled {
+      background: var(--accent-2);
+      color: #08131c;
+    }
+
+    .btn-secondary {
+      background: var(--panel-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+
+    .btn-danger {
+      background: rgba(239, 71, 111, 0.16);
+      color: #ff7597;
+      border: 1px solid rgba(239, 71, 111, 0.3);
+    }
+
+    .arena {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 22px;
+      margin-bottom: 14px;
+    }
+
+    .current-range {
+      font-size: 0.9rem;
+      color: var(--muted);
+      margin-bottom: 6px;
+    }
+
+    .roll-number {
+      font-size: 3.1rem;
+      font-weight: 800;
+      color: var(--accent);
+      line-height: 1.1;
+      margin: 6px 0;
+    }
+
+    .turn-info {
+      font-size: 0.98rem;
+      margin-top: 6px;
+    }
+
+    .payouts {
+      background: rgba(6, 214, 160, 0.08);
+      border: 1px solid rgba(6, 214, 160, 0.25);
+      border-radius: 12px;
+      padding: 14px;
+      margin-bottom: 14px;
+      font-size: 0.92rem;
+      line-height: 1.45;
+    }
+
+    .log {
+      max-height: 220px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      font-size: 0.88rem;
+    }
+
+    .log-entry {
+      background: var(--panel-2);
+      border-radius: 9px;
+      padding: 8px 11px;
+      border-left: 3px solid var(--accent-2);
+    }
+
+    .log-entry.fail { border-left-color: var(--danger); }
+    .log-entry.win { border-left-color: var(--success); }
+
+    .ledger-box {
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px;
+      margin-bottom: 14px;
+    }
+
+    .ledger-list {
+      margin: 8px 0 0;
+      padding: 0;
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .ledger-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      background: rgba(255,255,255,0.03);
+      border: 1px solid var(--border);
+      padding: 9px 12px;
+      border-radius: 9px;
+      font-size: 0.94rem;
+    }
+
+    .gold-amount {
+      font-weight: 700;
+      color: var(--accent);
+    }
+
+    .history-list {
+      max-height: 320px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .history-card {
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 11px;
+      padding: 11px 13px;
+      font-size: 0.88rem;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .history-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      color: var(--muted);
+      font-size: 0.8rem;
+    }
+
+    .settlement-report {
+      background: rgba(78, 168, 222, 0.08);
+      border: 1px solid rgba(78, 168, 222, 0.25);
+      border-radius: 11px;
+      padding: 12px;
+      font-size: 0.88rem;
+      line-height: 1.45;
+    }
+
+    .empty-state {
+      color: var(--muted);
+      font-size: 0.9rem;
+      margin: 6px 0;
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header>
+      <div>
+        <h1>🎲 Death Roll — 1v1, Trójka, Sztafeta 2v2 & Rozliczenia</h1>
+        <p>Automatyczny bilans wypłat między graczami oraz archiwum po kliknięciu „Rozliczone”.</p>
+      </div>
+      <div class="btn-row">
+        <button class="btn-primary" id="newGameBtn">Nowa gra</button>
+      </div>
+    </header>
+
+    <div class="grid-2">
+      <section class="card">
+        <h2>Ustawienia stołu</h2>
+        <div class="controls">
+          <label>
+            Tryb gry
+            <select id="modeSelect">
+              <option value="2p">1v1 (2 osoby)</option>
+              <option value="3p">Trójka FFA (3 osoby)</option>
+              <option value="2v2">Sztafeta w parach (2v2)</option>
+            </select>
+          </label>
+          <label>
+            Zasada końca
+            <select id="finishSelect">
+              <option value="elimination">Eliminacja (ostatni wygrywa)</option>
+              <option value="sudden">Nagła śmierć (1 runda)</option>
+            </select>
+          </label>
+          <label>
+            Rzut startowy (1–X)
+            <input type="number" id="startMaxInput" value="1000" min="10" max="1000000" />
+          </label>
+          <label>
+            Stawka na osobę (g)
+            <input type="number" id="stakeInput" value="10" min="1" max="100000" />
+          </label>
+        </div>
+
+        <div class="players-list" id="playersList"></div>
+
+        <div class="btn-row">
+          <button class="btn-roll" id="rollBtn">/roll</button>
+          <button class="btn-secondary" id="resetRoundBtn">Resetuj rundę</button>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2>Stolik i wynik partii</h2>
+        <div class="arena">
+          <div class="current-range" id="rangeLabel">Zakres: 1 – 1000</div>
+          <div class="roll-number" id="lastRollDisplay">—</div>
+          <div class="turn-info" id="turnLabel">Kliknij „Nowa gra”, aby rozpocząć</div>
+        </div>
+
+        <div class="payouts" id="payoutsBox">
+          <strong>Ostatnia gra:</strong> brak zakończonej partii.
+        </div>
+
+        <h2>Log bieżącej gry</h2>
+        <div class="log" id="logBox"></div>
+      </section>
+    </div>
+
+    <div class="grid-2">
+      <section class="card">
+        <h2>
+          <span>💰 Nierozliczone gry (<span id="unsettledCount">0</span>)</span>
+          <div class="btn-row">
+            <button class="btn-secondary" id="copyLedgerBtn">Kopiuj na czat</button>
+            <button class="btn-settled" id="settleBtn">Rozliczone</button>
+          </div>
+        </h2>
+
+        <div class="ledger-box">
+          <div style="font-size: 0.85rem; color: var(--muted);">
+            Skumulowany bilans netto od ostatniego rozliczenia (kto komu ile oddaje):
+          </div>
+          <ul class="ledger-list" id="netLedgerList"></ul>
+        </div>
+
+        <h2>Archiwum rozliczeń</h2>
+        <div class="history-list" id="settlementsArchive"></div>
+      </section>
+
+      <section class="card">
+        <h2>
+          <span>📜 Historia wszystkich gier</span>
+          <button class="btn-danger" id="clearHistoryBtn">Wyczyść historię</button>
+        </h2>
+        <div class="history-list" id="gamesHistoryList"></div>
+      </section>
+    </div>
+  </div>
+
+  <script>
+    const STORAGE_KEY = 'death_roll_tracker_v1';
+
+    const state = {
+      mode: '2p',
+      finish: 'elimination',
+      startMax: 1000,
+      stake: 10,
+      currentMax: 1000,
+      players: [],
+      turnIndex: 0,
+      gameOver: false,
+      games: [],
+      settlements: []
+    };
+
+    const modeSelect = document.getElementById('modeSelect');
+    const finishSelect = document.getElementById('finishSelect');
+    const startMaxInput = document.getElementById('startMaxInput');
+    const stakeInput = document.getElementById('stakeInput');
+    const playersList = document.getElementById('playersList');
+    const rollBtn = document.getElementById('rollBtn');
+    const newGameBtn = document.getElementById('newGameBtn');
+    const resetRoundBtn = document.getElementById('resetRoundBtn');
+    const rangeLabel = document.getElementById('rangeLabel');
+    const lastRollDisplay = document.getElementById('lastRollDisplay');
+    const turnLabel = document.getElementById('turnLabel');
+    const payoutsBox = document.getElementById('payoutsBox');
+    const logBox = document.getElementById('logBox');
+
+    const unsettledCount = document.getElementById('unsettledCount');
+    const netLedgerList = document.getElementById('netLedgerList');
+    const settlementsArchive = document.getElementById('settlementsArchive');
+    const gamesHistoryList = document.getElementById('gamesHistoryList');
+    const settleBtn = document.getElementById('settleBtn');
+    const copyLedgerBtn = document.getElementById('copyLedgerBtn');
+    const clearHistoryBtn = document.getElementById('clearHistoryBtn');
+
+    function loadStorage() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return;
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed.games)) state.games = parsed.games;
+        if (Array.isArray(parsed.settlements)) state.settlements = parsed.settlements;
+      } catch (e) {
+        console.warn('Nie udało się odczytać historii:', e);
+      }
+    }
+
+    function saveStorage() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify({
+          games: state.games,
+          settlements: state.settlements
+        }));
+      } catch (e) {
+        console.warn('Nie udało się zapisać historii:', e);
+      }
+    }
+
+    function formatTime(ts) {
+      const d = new Date(ts);
+      return d.toLocaleString('pl-PL', {
+        day: '2-digit',
+        month: '2-digit',
+        hour: '2-digit',
+        minute: '2-digit'
+      });
+    }
+
+    function buildPlayers() {
+      const defaults = {
+        '2p': [
+          { name: 'Gracz 1', team: null },
+          { name: 'Gracz 2', team: null }
+        ],
+        '3p': [
+          { name: 'Gracz 1', team: null },
+          { name: 'Gracz 2', team: null },
+          { name: 'Gracz 3', team: null }
+        ],
+        '2v2': [
+          { name: 'A1', team: 'A' },
+          { name: 'B1', team: 'B' },
+          { name: 'A2', team: 'A' },
+          { name: 'B2', team: 'B' }
+        ]
+      };
+
+      const existingNames = state.players.map(p => p.name);
+      state.players = defaults[state.mode].map((p, idx) => ({
+        id: idx,
+        name: existingNames[idx] || p.name,
+        team: p.team,
+        alive: true
+      }));
+    }
+
+    function addLog(text, type = '') {
+      const div = document.createElement('div');
+      div.className = `log-entry ${type}`;
+      div.textContent = text;
+      logBox.prepend(div);
+    }
+
+    function activePlayers() {
+      return state.players.filter(p => p.alive);
+    }
+
+    function currentPlayer() {
+      const alive = activePlayers();
+      if (!alive.length) return null;
+      return alive[state.turnIndex % alive.length];
+    }
+
+    function computeNetTransfers(gamesList) {
+      // Bilans netto każdego gracza: + oznacza, że inni są mu winni; - oznacza, że on jest winny
+      const balances = {};
+
+      gamesList.forEach(game => {
+        game.transfers.forEach(t => {
+          const from = t.from.trim();
+          const to = t.to.trim();
+          const amount = Number(t.amount) || 0;
+          if (!from || !to || from === to || amount <= 0) return;
+
+          balances[from] = (balances[from] || 0) - amount;
+          balances[to] = (balances[to] || 0) + amount;
+        });
+      });
+
+      const debtors = [];
+      const creditors = [];
+
+      Object.entries(balances).forEach(([player, bal]) => {
+        if (bal < -0.001) debtors.push({ player, amount: -bal });
+        else if (bal > 0.001) creditors.push({ player, amount: bal });
+      });
+
+      debtors.sort((a, b) => b.amount - a.amount);
+      creditors.sort((a, b) => b.amount - a.amount);
+
+      const simplified = [];
+      let i = 0;
+      let j = 0;
+
+      while (i < debtors.length && j < creditors.length) {
+        const pay = Math.min(debtors[i].amount, creditors[j].amount);
+        simplified.push({
+          from: debtors[i].player,
+          to: creditors[j].player,
+          amount: Math.round(pay * 100) / 100
+        });
+
+        debtors[i].amount -= pay;
+        creditors[j].amount -= pay;
+
+        if (debtors[i].amount <= 0.001) i++;
+        if (creditors[j].amount <= 0.001) j++;
+      }
+
+      return simplified;
+    }
+
+    function renderLedgerAndHistory() {
+      const unsettledGames = state.games.filter(g => !g.settled);
+      unsettledCount.textContent = unsettledGames.length;
+
+      const netTransfers = computeNetTransfers(unsettledGames);
+      settleBtn.disabled = unsettledGames.length === 0;
+      copyLedgerBtn.disabled = netTransfers.length === 0;
+
+      netLedgerList.innerHTML = '';
+      if (unsettledGames.length === 0) {
+        netLedgerList.innerHTML = '<li class="empty-state">Wszystko rozliczone! Zagraj nową partię, aby naliczyć bilans.</li>';
+      } else if (netTransfers.length === 0) {
+        netLedgerList.innerHTML = '<li class="empty-state">Bilans wynosi 0g — gracze wyszli na zero! Kliknij „Rozliczone”, aby zamknąć serię.</li>';
+      } else {
+        netTransfers.forEach(t => {
+          const li = document.createElement('li');
+          li.className = 'ledger-item';
+          li.innerHTML = `<span><strong>${t.from}</strong> → <strong>${t.to}</strong></span><span class="gold-amount">${t.amount}g</span>`;
+          netLedgerList.appendChild(li);
+        });
+      }
+
+      // Historia gier
+      gamesHistoryList.innerHTML = '';
+      if (state.games.length === 0) {
+        gamesHistoryList.innerHTML = '<div class="empty-state">Brak rozegranych gier w historii.</div>';
+      } else {
+        [...state.games].reverse().forEach((g, idx) => {
+          const gameNumber = state.games.length - idx;
+          const card = document.createElement('div');
+          card.className = 'history-card';
+          const badge = g.settled
+            ? '<span class="tag tag-settled">Rozliczone</span>'
+            : '<span class="tag tag-unsettled">Do rozliczenia</span>';
+
+          const transferLines = g.transfers
+            .map(t => `${t.from} → ${t.to}: <strong>${t.amount}g</strong>`)
+            .join(' | ');
+
+          card.innerHTML = `
+            <div class="history-top">
+              <span>#${gameNumber} • ${g.modeLabel} • ${formatTime(g.timestamp)}</span>
+              ${badge}
+            </div>
+            <div><strong>${g.summary}</strong></div>
+            <div style="color: var(--muted);">${transferLines}</div>
+          `;
+          gamesHistoryList.appendChild(card);
+        });
+      }
+
+      // Archiwum rozliczeń
+      settlementsArchive.innerHTML = '';
+      if (state.settlements.length === 0) {
+        settlementsArchive.innerHTML = '<div class="empty-state">Brak zamkniętych rozliczeń. Po serii gier kliknij „Rozliczone”.</div>';
+      } else {
+        [...state.settlements].reverse().forEach((s, idx) => {
+          const num = state.settlements.length - idx;
+          const div = document.createElement('div');
+          div.className = 'settlement-report';
+          const transfersHtml = s.transfers.length
+            ? s.transfers.map(t => `• <strong>${t.from}</strong> płaci <strong>${t.amount}g</strong> → <strong>${t.to}</strong>`).join('<br>')
+            : '• Gracze wyszli na zero (0g do przelania).';
+
+          div.innerHTML = `
+            <div style="display:flex; justify-content:space-between; color:var(--muted); font-size:0.8rem; margin-bottom:4px;">
+              <span>Rozliczenie #${num} (${s.gamesCount} ${s.gamesCount === 1 ? 'gra' : s.gamesCount < 5 ? 'gry' : 'gier'})</span>
+              <span>${formatTime(s.timestamp)}</span>
+            </div>
+            <div>${transfersHtml}</div>
+          `;
+          settlementsArchive.appendChild(div);
+        });
+      }
+    }
+
+    function renderPlayers() {
+      playersList.innerHTML = '';
+      const cur = currentPlayer();
+      state.players.forEach(p => {
+        const slot = document.createElement('div');
+        slot.className = 'player-slot';
+        if (!state.gameOver && cur && cur.id === p.id && p.alive) slot.classList.add('active');
+        if (!p.alive) slot.classList.add('out');
+
+        if (p.team) {
+          const tag = document.createElement('span');
+          tag.className = `tag ${p.team === 'A' ? 'tag-a' : 'tag-b'}`;
+          tag.textContent = `Drużyna ${p.team}`;
+          slot.appendChild(tag);
+        }
+
+        const input = document.createElement('input');
+        input.type = 'text';
+        input.value = p.name;
+        input.disabled = !state.gameOver && state.currentMax !== state.startMax;
+        input.addEventListener('input', (e) => {
+          p.name = e.target.value || `Gracz ${p.id + 1}`;
+          renderUI();
+        });
+
+        slot.appendChild(input);
+        playersList.appendChild(slot);
+      });
+    }
+
+    function renderUI() {
+      renderPlayers();
+      rangeLabel.textContent = `Zakres: 1 – ${state.currentMax}`;
+      const cur = currentPlayer();
+      if (state.gameOver) {
+        turnLabel.textContent = 'Koniec gry!';
+        rollBtn.disabled = true;
+      } else if (cur) {
+        const teamText = cur.team ? ` (Drużyna ${cur.team})` : '';
+        turnLabel.textContent = `Tura: ${cur.name}${teamText} — wpisuje /roll 1-${state.currentMax}`;
+        rollBtn.disabled = false;
+      }
+    }
+
+    function startNewGame(clearLog = true) {
+      state.mode = modeSelect.value;
+      state.finish = finishSelect.value;
+      state.startMax = Math.max(2, parseInt(startMaxInput.value, 10) || 1000);
+      state.stake = Math.max(1, parseInt(stakeInput.value, 10) || 10);
+      state.currentMax = state.startMax;
+      state.turnIndex = 0;
+      state.gameOver = false;
+      lastRollDisplay.textContent = '—';
+      payoutsBox.innerHTML = '<strong>Ostatnia gra:</strong> partia w toku...';
+      if (clearLog) logBox.innerHTML = '';
+
+      buildPlayers();
+      addLog(`Nowa runda! Zakres 1–${state.currentMax}, stawka ${state.stake}g/os.`);
+      renderUI();
+    }
+
+    function resetRound() {
+      state.currentMax = state.startMax;
+      state.turnIndex = 0;
+      state.gameOver = false;
+      state.players.forEach(p => { p.alive = true; });
+      lastRollDisplay.textContent = '—';
+      payoutsBox.innerHTML = '<strong>Ostatnia gra:</strong> runda zresetowana.';
+      addLog(`Reset zakresu do 1–${state.currentMax}.`);
+      renderUI();
+    }
+
+    function getModeLabel() {
+      const map = {
+        '2p': '1v1',
+        '3p': 'Trójka FFA',
+        '2v2': 'Sztafeta 2v2'
+      };
+      const fin = state.finish === 'sudden' ? 'Nagła śmierć' : 'Eliminacja';
+      return `${map[state.mode]} (${fin})`;
+    }
+
+    function recordCompletedGame(summary, transfers) {
+      state.games.push({
+        id: Date.now() + Math.random(),
+        timestamp: Date.now(),
+        modeLabel: getModeLabel(),
+        stake: state.stake,
+        summary,
+        transfers,
+        settled: false
+      });
+      saveStorage();
+      renderLedgerAndHistory();
+    }
+
+    function finishGame(winnerOrLoser, isSuddenDeathLoser = false) {
+      state.gameOver = true;
+      const s = state.stake;
+      let transfers = [];
+      let summary = '';
+
+      if (state.mode === '2v2') {
+        if (isSuddenDeathLoser) {
+          const loserTeam = winnerOrLoser.team;
+          const winTeam = loserTeam === 'A' ? 'B' : 'A';
+          const losers = state.players.filter(p => p.team === loserTeam);
+          const winners = state.players.filter(p => p.team === winTeam);
+          transfers = losers.map((lp, i) => ({ from: lp.name, to: winners[i].name, amount: s }));
+          summary = `Wygrywa Drużyna ${winTeam} (${winnerOrLoser.name} wyrzucił 1)`;
+          addLog(`Drużyna ${winTeam} wygrywa w Nagłej Śmierci!`, 'win');
+        } else {
+          const winTeam = winnerOrLoser.team;
+          const loseTeam = winTeam === 'A' ? 'B' : 'A';
+          const losers = state.players.filter(p => p.team === loseTeam);
+          const winners = state.players.filter(p => p.team === winTeam);
+          transfers = losers.map((lp, i) => ({ from: lp.name, to: winners[i].name, amount: s }));
+          summary = `Wygrywa Drużyna ${winTeam} (ostatni: ${winnerOrLoser.name})`;
+          addLog(`Drużyna ${winTeam} wygrywa sztafetę!`, 'win');
+        }
+      } else if (isSuddenDeathLoser) {
+        const others = state.players.filter(p => p.id !== winnerOrLoser.id);
+        transfers = others.map(o => ({ from: winnerOrLoser.name, to: o.name, amount: s }));
+        summary = `${winnerOrLoser.name} wyrzuca 1 i płaci każdemu po ${s}g`;
+        addLog(`${winnerOrLoser.name} przegrywa w Nagłej Śmierci (traci ${s * others.length}g).`, 'fail');
+      } else {
+        const losers = state.players.filter(p => p.id !== winnerOrLoser.id);
+        transfers = losers.map(l => ({ from: l.name, to: winnerOrLoser.name, amount: s }));
+        summary = `Wygrywa ${winnerOrLoser.name} (+${s * losers.length}g)`;
+        addLog(`${winnerOrLoser.name} zostaje na placu boju i zgarnia pulę!`, 'win');
+      }
+
+      const lines = transfers.map(t => `${t.from} płaci ${t.amount}g → ${t.to}`);
+      payoutsBox.innerHTML = `<strong>${summary}</strong><br>${lines.join('<br>')}`;
+      recordCompletedGame(summary, transfers);
+    }
+
+    function handleRoll() {
+      if (state.gameOver) return;
+      const cur = currentPlayer();
+      if (!cur) return;
+
+      const rolled = Math.floor(Math.random() * state.currentMax) + 1;
+      lastRollDisplay.textContent = rolled;
+
+      if (rolled === 1) {
+        addLog(`${cur.name} rzuca 1 (z 1–${state.currentMax})!`, 'fail');
+
+        if (state.finish === 'sudden') {
+          finishGame(cur, true);
+          renderUI();
+          return;
+        }
+
+        cur.alive = false;
+        const alive = activePlayers();
+
+        if (alive.length === 1) {
+          finishGame(alive[0], false);
+        } else {
+          state.currentMax = state.startMax;
+          state.turnIndex = state.turnIndex % alive.length;
+          addLog(`Odpadł ${cur.name}. Nowa runda od 1–${state.currentMax}!`);
+        }
+      } else {
+        addLog(`${cur.name} rzuca ${rolled} (z 1–${state.currentMax}).`);
+        state.currentMax = rolled;
+        const alive = activePlayers();
+        state.turnIndex = (state.turnIndex + 1) % alive.length;
+      }
+
+      renderUI();
+    }
+
+    function settleUnsettledGames() {
+      const unsettled = state.games.filter(g => !g.settled);
+      if (unsettled.length === 0) return;
+
+      const netTransfers = computeNetTransfers(unsettled);
+      state.settlements.push({
+        id: Date.now(),
+        timestamp: Date.now(),
+        gamesCount: unsettled.length,
+        transfers: netTransfers
+      });
+
+      state.games.forEach(g => {
+        if (!g.settled) g.settled = true;
+      });
+
+      saveStorage();
+      renderLedgerAndHistory();
+    }
+
+    function copyNetLedgerToClipboard() {
+      const unsettled = state.games.filter(g => !g.settled);
+      const netTransfers = computeNetTransfers(unsettled);
+      if (!netTransfers.length) return;
+
+      const text = `Rozliczenie Death Roll (${unsettled.length} gier): ` +
+        netTransfers.map(t => `${t.from} -> ${t.to}: ${t.amount}g`).join(' | ');
+
+      navigator.clipboard.writeText(text).then(() => {
+        const orig = copyLedgerBtn.textContent;
+        copyLedgerBtn.textContent = 'Skopiowano!';
+        setTimeout(() => { copyLedgerBtn.textContent = orig; }, 1500);
+      });
+    }
+
+    function clearAllHistory() {
+      if (!confirm('Czy na pewno wyczyścić całą historię gier i rozliczeń?')) return;
+      state.games = [];
+      state.settlements = [];
+      saveStorage();
+      renderLedgerAndHistory();
+    }
+
+    modeSelect.addEventListener('change', () => startNewGame(true));
+    finishSelect.addEventListener('change', () => startNewGame(true));
+    startMaxInput.addEventListener('change', () => startNewGame(true));
+    stakeInput.addEventListener('change', () => {
+      state.stake = Math.max(1, parseInt(stakeInput.value, 10) || 10);
+    });
+    newGameBtn.addEventListener('click', () => startNewGame(true));
+    resetRoundBtn.addEventListener('click', resetRound);
+    rollBtn.addEventListener('click', handleRoll);
+    settleBtn.addEventListener('click', settleUnsettledGames);
+    copyLedgerBtn.addEventListener('click', copyNetLedgerToClipboard);
+    clearHistoryBtn.addEventListener('click', clearAllHistory);
+
+    loadStorage();
+    renderLedgerAndHistory();
+    startNewGame(true);
+  </script>
+</body>
+</html>
